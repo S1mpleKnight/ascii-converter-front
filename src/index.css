@@ -1,6 +1,7 @@
 :root {
-  color: #f3ead8;
-  background: #1a1612;
+  color: #f5f5f5;
+  background: #0a0a0a;
+  color-scheme: dark;
   font-family: "IBM Plex Sans", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -22,11 +23,11 @@ body {
 }
 
 ::selection {
-  background: #c4a574;
-  color: #1a1612;
+  background: #e5e5e5;
+  color: #0a0a0a;
 }
 
 :focus-visible {
-  outline: 2px solid #c4a574;
+  outline: 2px solid #f5f5f5;
   outline-offset: 3px;
 }
