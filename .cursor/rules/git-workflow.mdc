@@ -1,5 +1,5 @@
 ---
-description: Commit message format and branch model for this repository
+description: Commit message format, 300-line commit limit, and branch model
 alwaysApply: true
 ---
 
@@ -21,6 +21,15 @@ Examples:
 - `new: scaffold Vite React converter page`
 - `feature: add ASCII preview and TXT download`
 - `fix: show backend problem details on convert error`
+
+## Commit size
+
+- One commit must not contain more than 300 lines of code
+- Count code lines in the commit diff
+- Docs-only prose does not count toward the 300-line limit
+- If a change set mixes code and docs, keep the code portion at or under 300 lines
+- Plan and split work so each commit stays within that limit
+- A feature PR and its worktree consist of either exactly 1 commit, or the commits together do not exceed 300 lines of code.
 
 ## Branches
 
