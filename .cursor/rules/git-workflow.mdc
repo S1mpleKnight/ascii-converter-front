@@ -1,0 +1,38 @@
+---
+description: Commit message format and branch model for this repository
+alwaysApply: true
+---
+
+# Git workflow
+
+## Commit messages
+
+Use this format only:
+
+```
+<1>: <2>
+```
+
+- `<1>` is one of `new`, `fix`, `feature`
+- `<2>` is a short message about the changes
+
+Examples:
+
+- `new: scaffold Vite React converter page`
+- `feature: add ASCII preview and TXT download`
+- `fix: show backend problem details on convert error`
+
+## Branches
+
+- `master` is the release branch
+- `dev` is the development branch
+- Other branches are feature branches
+- Do each feature in a separate workspace, on its own feature branch
+- Do not commit feature work directly on `master`
+
+## Safety
+
+- Commit only when the user asks
+- Do not push unless the user asks
+- Do not update git config
+- Do not skip hooks
