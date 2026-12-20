@@ -1,0 +1,32 @@
+:root {
+  color: #f3ead8;
+  background: #1a1612;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+::selection {
+  background: #c4a574;
+  color: #1a1612;
+}
+
+:focus-visible {
+  outline: 2px solid #c4a574;
+  outline-offset: 3px;
+}

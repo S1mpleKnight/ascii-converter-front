@@ -1,0 +1,23 @@
+{
+  "appName": "ASCII converter",
+  "lede": "Upload an image and get a text picture you can copy.",
+  "language": "Language",
+  "fileLabel": "Image",
+  "fileHint": "JPEG, PNG, GIF, BMP, TIFF, or WebP. Up to 10 MB.",
+  "chooseFile": "Choose image",
+  "noFile": "No image selected",
+  "widthLabel": "Width",
+  "widthHint": "Characters across, from 20 to 200.",
+  "backgroundLabel": "Background",
+  "backgroundDark": "Dark",
+  "backgroundLight": "Light",
+  "convert": "Convert",
+  "converting": "Converting…",
+  "resultTitle": "Result",
+  "emptyResult": "The ASCII sheet will appear here.",
+  "copy": "Copy text",
+  "copied": "Copied",
+  "download": "Download TXT",
+  "needFile": "Choose an image before converting.",
+  "networkError": "The converter did not respond. Check that the API is running, then try again."
+}
