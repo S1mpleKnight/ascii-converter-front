@@ -4,16 +4,19 @@ Operate surface: a conversion bench. The ASCII sheet is the work; controls stay 
 
 ## Color
 
-- Bench: `#1a1612`
-- Panel: `#241f1a`
-- Rule: `#3a322b`
-- Paper text: `#f3ead8`
-- Muted text: `#cbbba6`
-- Stamp: `#c4a574`
-- Danger: `#d27a62`
-- Preview dark: `#100e0c`
-- Preview light: `#f4efe6`
-- Preview light ink: `#1c1915`
+Black, white, and gray. No warm tint.
+
+- Canvas: `#0a0a0a`
+- Panel: `#171717`
+- Rule: `#404040`
+- Ink: `#f5f5f5`
+- Muted text: `#a6a6a6`
+- Action: `#e5e5e5`
+- Action ink: `#0a0a0a`
+- Danger: `#f5f5f5`
+- Preview dark: `#000000`
+- Preview light: `#f5f5f5`
+- Preview light ink: `#0a0a0a`
 
 ## Type
 
