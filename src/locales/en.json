@@ -4,7 +4,6 @@
   "language": "Language",
   "fileLabel": "Image",
   "fileHint": "JPEG, PNG, GIF, BMP, TIFF, or WebP. Up to 10 MB.",
-  "chooseFile": "Choose image",
   "noFile": "No image selected",
   "widthLabel": "Width",
   "widthHint": "Characters across, from 20 to 200.",

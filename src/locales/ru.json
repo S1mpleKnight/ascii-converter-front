@@ -4,7 +4,6 @@
   "language": "Язык",
   "fileLabel": "Изображение",
   "fileHint": "JPEG, PNG, GIF, BMP, TIFF или WebP. До 10 МБ.",
-  "chooseFile": "Выбрать изображение",
   "noFile": "Изображение не выбрано",
   "widthLabel": "Ширина",
   "widthHint": "Символов по горизонтали, от 20 до 200.",
