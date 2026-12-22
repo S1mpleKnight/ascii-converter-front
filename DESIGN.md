@@ -30,5 +30,5 @@ One column on small screens. On wide screens, controls sit in a left rail and th
 ## Principles
 
 - Dark preview is the default, matching the API.
-- No decorative cards. Group controls by the task: choose file, set width and background, convert, then copy or download.
+- No decorative cards. Group controls by the task: choose file, set width, height, and background, convert, then copy or download.
 - Errors show the backend `detail` when the API returns Problem Details.
