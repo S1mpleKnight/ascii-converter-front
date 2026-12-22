@@ -22,7 +22,7 @@ Vite uses Oxc to transpile TypeScript. Client code that needs Vite env types inc
 
 Only variables prefixed with `VITE_` are exposed on `import.meta.env` in client code. Those values are bundled into the client. They must not hold secrets such as API keys.
 
-This app reads `VITE_API_BASE_URL`. An empty value keeps requests on the current origin so the dev proxy can forward `/api`.
+This app reads `VITE_API_BASE_URL`. An empty value keeps requests on the current origin so the dev proxy can forward `/api`. The production nginx image also leaves this value empty, so the browser calls `/api` on the same host that served the page.
 
 Restart the dev server after changing `.env` files. Keep `*.local` env files out of git.
 

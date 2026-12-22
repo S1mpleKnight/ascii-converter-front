@@ -1,0 +1,9 @@
+.git
+.idea
+.vscode
+.vitest
+node_modules
+dist
+dist-ssr
+docs
+*.md
