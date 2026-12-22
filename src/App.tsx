@@ -1,13 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { convertImage, ConvertError, type Background, type Ramp } from './api/convert'
+import { exportImage } from './api/exportImage'
+import { exportFileName } from './exportFileName'
+import {
+  EXPORT_FORMATS,
+  exportExtension,
+  exportFormatFromUpload,
+  type ExportFormat,
+} from './exportFormat'
+import { isHeightBelowMinimum, MAX_HEIGHT, proportionalGridHeight } from './gridHeight'
 import './App.css'
 
 const MIN_WIDTH = 20
 const MAX_WIDTH = 400
 const DEFAULT_WIDTH = 100
-const MAX_HEIGHT = 400
-const CELL_ASPECT = 0.6 / 1.05
+const IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/gif,image/bmp,image/tiff,image/webp,image/heic,image/heif,image/avif,image/svg+xml,.heic,.heif,.hif,.avif,.svg'
 
 function normalizeIntegerDraft(raw: string): string {
   const digits = raw.replace(/\D/g, '')
@@ -26,33 +35,6 @@ function integerInRange(text: string, min: number, max: number): number | null {
     return null
   }
   return value
-}
-
-function proportionalGridHeight(gridWidth: number, imageWidth: number, imageHeight: number): number {
-  const proportional = Math.max(1, Math.round(gridWidth * imageHeight / imageWidth * CELL_ASPECT))
-  return Math.min(MAX_HEIGHT, proportional)
-}
-
-function withoutIllegalFileChars(value: string): string {
-  let cleaned = ''
-  for (const char of value) {
-    const code = char.charCodeAt(0)
-    if (code <= 31 || code === 127 || '\\/:*?"<>|'.includes(char)) {
-      continue
-    }
-    cleaned += char
-  }
-  return cleaned
-}
-
-function exportFileName(uploadedName: string, suffix: string): string {
-  const leaf = uploadedName.split(/[/\\]/).pop() ?? ''
-  const dot = leaf.lastIndexOf('.')
-  const stem = withoutIllegalFileChars(dot > 0 ? leaf.slice(0, dot) : leaf).replace(/[ .]+$/g, '')
-  if (stem === '') {
-    return suffix.startsWith('-') ? suffix.slice(1) : suffix
-  }
-  return `${stem}${suffix}`
 }
 
 function readImageSize(file: File): Promise<{ width: number; height: number } | null> {
@@ -85,7 +67,19 @@ function App() {
   const [resultSize, setResultSize] = useState<{ width: number; height: number } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('png')
+  const [converted, setConverted] = useState<{
+    file: File
+    width: number
+    height: number | null
+    background: Background
+    ramp: Ramp
+  } | null>(null)
   const [copied, setCopied] = useState(false)
+  const fileRef = useRef<File | null>(null)
+  const convertRequestRef = useRef(0)
+  const convertAbortRef = useRef<AbortController | null>(null)
 
   const fileName = file?.name ?? t('noFile')
   const typedWidth = integerInRange(widthInput, MIN_WIDTH, MAX_WIDTH)
@@ -93,13 +87,15 @@ function App() {
   const minHeight = imageSize
     ? proportionalGridHeight(widthForGrid, imageSize.width, imageSize.height)
     : null
+  const sizeUnknown = Boolean(file) && imageSize === null
   const parsedHeight = heightInput.trim() === '' ? null : Number(heightInput)
   const heightIsBlank = heightInput.trim() === ''
   const heightIsInteger = parsedHeight !== null && Number.isInteger(parsedHeight)
-  const heightTooSmall = minHeight !== null && heightIsInteger && parsedHeight < minHeight
+  const heightTooSmall = isHeightBelowMinimum(heightInput, minHeight)
   const heightOutOfRange = heightIsInteger && (parsedHeight < 1 || parsedHeight > MAX_HEIGHT)
   const heightInvalid = !heightIsBlank && (!heightIsInteger || heightOutOfRange)
-  const canConvert = Boolean(file) && typedWidth !== null && !busy && !heightInvalid && !heightTooSmall
+  const heightNeedsBlank = sizeUnknown && !heightIsBlank
+  const canConvert = Boolean(file) && typedWidth !== null && !busy && !heightInvalid && !heightTooSmall && !heightNeedsBlank
 
   const sheetClass = useMemo(
     () => (background === 'dark' ? 'sheet sheet-dark' : 'sheet sheet-light'),
@@ -132,6 +128,10 @@ function App() {
       setError(t('heightInvalid'))
       return
     }
+    if (heightNeedsBlank) {
+      setError(t('heightNeedsBlank'))
+      return
+    }
     if (heightTooSmall && minHeight !== null) {
       setError(t('heightTooSmall', { min: minHeight }))
       return
@@ -140,31 +140,59 @@ function App() {
       return
     }
 
+    const requestFile = file
+    const requestId = convertRequestRef.current + 1
+    convertRequestRef.current = requestId
+    convertAbortRef.current?.abort()
+    const abort = new AbortController()
+    convertAbortRef.current = abort
+
     setBusy(true)
     setError('')
     setCopied(false)
 
     try {
       const result = await convertImage(
-        file,
+        requestFile,
         typedWidth,
         heightIsBlank ? null : parsedHeight,
         background,
         ramp,
         i18n.language,
+        abort.signal,
+        t('convertTimeout'),
       )
+      if (fileRef.current !== requestFile || convertRequestRef.current !== requestId) {
+        return
+      }
       setAscii(result.ascii)
       setResultSize({ width: result.width, height: result.height })
+      setConverted({
+        file: requestFile,
+        width: typedWidth,
+        height: heightIsBlank ? null : parsedHeight,
+        background,
+        ramp,
+      })
     } catch (caught) {
+      if (fileRef.current !== requestFile || convertRequestRef.current !== requestId) {
+        return
+      }
+      if (caught instanceof DOMException && caught.name === 'AbortError') {
+        return
+      }
       setAscii('')
       setResultSize(null)
+      setConverted(null)
       if (caught instanceof ConvertError) {
         setError(caught.message)
       } else {
         setError(t('networkError'))
       }
     } finally {
-      setBusy(false)
+      if (convertRequestRef.current === requestId) {
+        setBusy(false)
+      }
     }
   }
 
@@ -172,8 +200,14 @@ function App() {
     if (!ascii) {
       return
     }
-    await navigator.clipboard.writeText(ascii)
-    setCopied(true)
+    try {
+      await navigator.clipboard.writeText(ascii)
+      setCopied(true)
+      setError('')
+    } catch {
+      setCopied(false)
+      setError(t('copyError'))
+    }
   }
 
   function onDownload() {
@@ -187,6 +221,39 @@ function App() {
     link.download = exportFileName(file?.name ?? '', '-ascii.txt')
     link.click()
     URL.revokeObjectURL(url)
+  }
+
+  async function onDownloadImage() {
+    if (!converted || !ascii) {
+      return
+    }
+    setExporting(true)
+    setError('')
+    try {
+      const blob = await exportImage(
+        converted.file,
+        converted.width,
+        converted.height,
+        converted.background,
+        converted.ramp,
+        exportFormat,
+        i18n.language,
+      )
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = exportFileName(converted.file.name, `-ascii.${exportExtension(exportFormat)}`)
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (caught) {
+      if (caught instanceof ConvertError) {
+        setError(caught.message)
+      } else {
+        setError(t('networkError'))
+      }
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -225,12 +292,21 @@ function App() {
                 id="image-file"
                 className="file-input"
                 type="file"
-                accept="image/jpeg,image/png,image/gif,image/bmp,image/tiff,image/webp"
+                accept={IMAGE_ACCEPT}
                 aria-describedby="image-file-hint"
                 onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null)
+                  const nextFile = event.target.files?.[0] ?? null
+                  fileRef.current = nextFile
+                  convertRequestRef.current += 1
+                  convertAbortRef.current?.abort()
+                  setFile(nextFile)
                   setImageSize(null)
                   setError('')
+                  setAscii('')
+                  setResultSize(null)
+                  setConverted(null)
+                  setCopied(false)
+                  setExportFormat(nextFile ? exportFormatFromUpload(nextFile) : 'png')
                 }}
               />
               <label className="file-choose" htmlFor="image-file">
@@ -238,7 +314,6 @@ function App() {
               </label>
               <span className="file-name">{fileName}</span>
             </div>
-            <small>{fileName}</small>
             <small id="image-file-hint">{t('fileHint')}</small>
           </div>
 
@@ -284,7 +359,11 @@ function App() {
               }}
             />
             <small>
-              {minHeight !== null ? t('heightHintKnown', { min: minHeight }) : t('heightHint')}
+              {minHeight !== null
+                ? t('heightHintKnown', { min: minHeight })
+                : sizeUnknown
+                  ? t('heightHintUnknown')
+                  : t('heightHint')}
             </small>
           </label>
 
@@ -342,6 +421,7 @@ function App() {
           </button>
 
           {error ? <p className="error">{error}</p> : null}
+          {!error && heightNeedsBlank ? <p className="error">{t('heightNeedsBlank')}</p> : null}
           {!error && heightTooSmall && minHeight !== null ? (
             <p className="error">{t('heightTooSmall', { min: minHeight })}</p>
           ) : null}
@@ -361,6 +441,23 @@ function App() {
               </button>
               <button type="button" onClick={onDownload} disabled={!ascii}>
                 {t('download')}
+              </button>
+              <label className="export-format">
+                <span>{t('exportFormat')}</span>
+                <select
+                  value={exportFormat}
+                  disabled={!ascii || exporting}
+                  onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                >
+                  {EXPORT_FORMATS.map((format) => (
+                    <option key={format} value={format}>
+                      {t(`exportFormat_${format}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={() => void onDownloadImage()} disabled={!ascii || exporting}>
+                {exporting ? t('exporting') : t('downloadImage')}
               </button>
             </div>
           </div>
