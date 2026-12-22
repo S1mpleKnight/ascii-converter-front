@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   convertImage,
-  convertVideo,
   ConvertError,
   type Background,
   type Ramp,
@@ -23,9 +22,6 @@ const MAX_WIDTH = 400
 const DEFAULT_WIDTH = 100
 const IMAGE_ACCEPT =
   'image/jpeg,image/png,image/gif,image/bmp,image/tiff,image/webp,image/heic,image/heif,image/avif,image/svg+xml,.heic,.heif,.hif,.avif,.svg'
-const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv'
-
-type MediaKind = 'image' | 'video'
 
 function normalizeIntegerDraft(raw: string): string {
   const digits = raw.replace(/\D/g, '')
@@ -63,27 +59,8 @@ function readImageSize(file: File): Promise<{ width: number; height: number } | 
   })
 }
 
-function readVideoSize(file: File): Promise<{ width: number; height: number } | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file)
-    const video = document.createElement('video')
-    video.preload = 'metadata'
-    video.onloadedmetadata = () => {
-      const size = { width: video.videoWidth, height: video.videoHeight }
-      URL.revokeObjectURL(url)
-      resolve(size.width > 0 && size.height > 0 ? size : null)
-    }
-    video.onerror = () => {
-      URL.revokeObjectURL(url)
-      resolve(null)
-    }
-    video.src = url
-  })
-}
-
 function App() {
   const { t, i18n } = useTranslation()
-  const [mediaKind, setMediaKind] = useState<MediaKind>('image')
   const [file, setFile] = useState<File | null>(null)
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null)
   const [widthInput, setWidthInput] = useState(String(DEFAULT_WIDTH))
@@ -92,7 +69,6 @@ function App() {
   const [background, setBackground] = useState<Background>('dark')
   const [ramp, setRamp] = useState<Ramp>('short')
   const [ascii, setAscii] = useState('')
-  const [videoUrl, setVideoUrl] = useState('')
   const [resultSize, setResultSize] = useState<{ width: number; height: number } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -111,7 +87,7 @@ function App() {
   const convertRequestRef = useRef(0)
   const convertAbortRef = useRef<AbortController | null>(null)
 
-  const fileName = file?.name ?? (mediaKind === 'video' ? t('noVideoFile') : t('noFile'))
+  const fileName = file?.name ?? t('noFile')
   const typedWidth = integerInRange(widthInput, MIN_WIDTH, MAX_WIDTH)
   const widthForGrid = typedWidth ?? savedWidth
   const minHeight = imageSize
@@ -138,8 +114,7 @@ function App() {
     }
 
     let cancelled = false
-    const readSize = mediaKind === 'video' ? readVideoSize : readImageSize
-    void readSize(file).then((size) => {
+    void readImageSize(file).then((size) => {
       if (!cancelled) {
         setImageSize(size)
       }
@@ -148,15 +123,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [file, mediaKind])
-
-  useEffect(() => {
-    return () => {
-      if (videoUrl) {
-        URL.revokeObjectURL(videoUrl)
-      }
-    }
-  }, [videoUrl])
+  }, [file])
 
   function resetResult() {
     setError('')
@@ -166,17 +133,11 @@ function App() {
     setCopied(false)
     setBusy(false)
     setExporting(false)
-    setVideoUrl((current) => {
-      if (current) {
-        URL.revokeObjectURL(current)
-      }
-      return ''
-    })
   }
 
   async function onConvert() {
     if (!file) {
-      setError(mediaKind === 'video' ? t('needVideoFile') : t('needFile'))
+      setError(t('needFile'))
       return
     }
     if (heightInvalid) {
@@ -184,7 +145,7 @@ function App() {
       return
     }
     if (heightNeedsBlank) {
-      setError(mediaKind === 'video' ? t('videoHeightNeedsBlank') : t('heightNeedsBlank'))
+      setError(t('heightNeedsBlank'))
       return
     }
     if (heightTooSmall && minHeight !== null) {
@@ -207,29 +168,6 @@ function App() {
     setCopied(false)
 
     try {
-      if (mediaKind === 'video') {
-        const blob = await convertVideo(
-          requestFile,
-          typedWidth,
-          heightIsBlank ? null : parsedHeight,
-          background,
-          ramp,
-          i18n.language,
-        )
-        if (fileRef.current !== requestFile || convertRequestRef.current !== requestId) {
-          return
-        }
-        setAscii('')
-        setResultSize(null)
-        setConverted(null)
-        setVideoUrl((current) => {
-          if (current) {
-            URL.revokeObjectURL(current)
-          }
-          return URL.createObjectURL(blob)
-        })
-        return
-      }
       const result = await convertImage(
         requestFile,
         typedWidth,
@@ -244,12 +182,6 @@ function App() {
         return
       }
       setAscii(result.ascii)
-      setVideoUrl((current) => {
-        if (current) {
-          URL.revokeObjectURL(current)
-        }
-        return ''
-      })
       setResultSize({ width: result.width, height: result.height })
       setConverted({
         file: requestFile,
@@ -266,12 +198,6 @@ function App() {
         return
       }
       setAscii('')
-      setVideoUrl((current) => {
-        if (current) {
-          URL.revokeObjectURL(current)
-        }
-        return ''
-      })
       setResultSize(null)
       setConverted(null)
       if (caught instanceof ConvertError) {
@@ -346,16 +272,6 @@ function App() {
     }
   }
 
-  function onDownloadVideo() {
-    if (!videoUrl) {
-      return
-    }
-    const link = document.createElement('a')
-    link.href = videoUrl
-    link.download = exportFileName(file?.name ?? '', '-ascii.mp4')
-    link.click()
-  }
-
   return (
     <div className="page">
       <header className="top">
@@ -385,61 +301,15 @@ function App() {
             void onConvert()
           }}
         >
-          <fieldset className="field">
-            <legend>{t('mediaLabel')}</legend>
-            <div className="choices">
-              <label>
-                <input
-                  type="radio"
-                  name="media"
-                  checked={mediaKind === 'image'}
-                  onChange={() => {
-                    setMediaKind('image')
-                    fileRef.current = null
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = ''
-                    }
-                    convertRequestRef.current += 1
-                    convertAbortRef.current?.abort()
-                    setFile(null)
-                    setImageSize(null)
-                    resetResult()
-                  }}
-                />
-                {t('mediaImage')}
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="media"
-                  checked={mediaKind === 'video'}
-                  onChange={() => {
-                    setMediaKind('video')
-                    fileRef.current = null
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = ''
-                    }
-                    convertRequestRef.current += 1
-                    convertAbortRef.current?.abort()
-                    setFile(null)
-                    setImageSize(null)
-                    resetResult()
-                  }}
-                />
-                {t('mediaVideo')}
-              </label>
-            </div>
-          </fieldset>
-
           <div className="field">
-            <label htmlFor="image-file">{mediaKind === 'video' ? t('videoFileLabel') : t('fileLabel')}</label>
+            <label htmlFor="image-file">{t('fileLabel')}</label>
             <div className="file-picker">
               <input
                 id="image-file"
                 ref={fileInputRef}
                 className="file-input"
                 type="file"
-                accept={mediaKind === 'video' ? VIDEO_ACCEPT : IMAGE_ACCEPT}
+                accept={IMAGE_ACCEPT}
                 aria-describedby="image-file-hint"
                 onChange={(event) => {
                   const nextFile = event.target.files?.[0] ?? null
@@ -449,7 +319,7 @@ function App() {
                   setFile(nextFile)
                   setImageSize(null)
                   resetResult()
-                  setExportFormat(nextFile && mediaKind === 'image' ? exportFormatFromUpload(nextFile) : 'png')
+                  setExportFormat(nextFile ? exportFormatFromUpload(nextFile) : 'png')
                 }}
               />
               <label className="file-choose" htmlFor="image-file">
@@ -457,7 +327,7 @@ function App() {
               </label>
               <span className="file-name">{fileName}</span>
             </div>
-            <small id="image-file-hint">{mediaKind === 'video' ? t('videoFileHint') : t('fileHint')}</small>
+            <small id="image-file-hint">{t('fileHint')}</small>
           </div>
 
           <label className="field">
@@ -505,9 +375,7 @@ function App() {
               {minHeight !== null
                 ? t('heightHintKnown', { min: minHeight })
                 : sizeUnknown
-                  ? mediaKind === 'video'
-                    ? t('videoHeightHintUnknown')
-                    : t('heightHintUnknown')
+                  ? t('heightHintUnknown')
                   : t('heightHint')}
             </small>
           </label>
@@ -567,7 +435,7 @@ function App() {
 
           {error ? <p className="error">{error}</p> : null}
           {!error && heightNeedsBlank ? (
-            <p className="error">{mediaKind === 'video' ? t('videoHeightNeedsBlank') : t('heightNeedsBlank')}</p>
+            <p className="error">{t('heightNeedsBlank')}</p>
           ) : null}
           {!error && heightTooSmall && minHeight !== null ? (
             <p className="error">{t('heightTooSmall', { min: minHeight })}</p>
@@ -583,48 +451,32 @@ function App() {
               </p>
             ) : null}
             <div className="actions">
-              {mediaKind === 'video' ? (
-                <button type="button" onClick={onDownloadVideo} disabled={!videoUrl}>
-                  {t('downloadVideo')}
-                </button>
-              ) : (
-                <>
-                  <button type="button" onClick={() => void onCopy()} disabled={!ascii}>
-                    {copied ? t('copied') : t('copy')}
-                  </button>
-                  <button type="button" onClick={onDownload} disabled={!ascii}>
-                    {t('download')}
-                  </button>
-                  <label className="export-format">
-                    <span>{t('exportFormat')}</span>
-                    <select
-                      value={exportFormat}
-                      disabled={!ascii || exporting}
-                      onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
-                    >
-                      {EXPORT_FORMATS.map((format) => (
-                        <option key={format} value={format}>
-                          {t(`exportFormat_${format}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" onClick={() => void onDownloadImage()} disabled={!ascii || exporting}>
-                    {exporting ? t('exporting') : t('downloadImage')}
-                  </button>
-                </>
-              )}
+              <button type="button" onClick={() => void onCopy()} disabled={!ascii}>
+                {copied ? t('copied') : t('copy')}
+              </button>
+              <button type="button" onClick={onDownload} disabled={!ascii}>
+                {t('download')}
+              </button>
+              <label className="export-format">
+                <span>{t('exportFormat')}</span>
+                <select
+                  value={exportFormat}
+                  disabled={!ascii || exporting}
+                  onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                >
+                  {EXPORT_FORMATS.map((format) => (
+                    <option key={format} value={format}>
+                      {t(`exportFormat_${format}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={() => void onDownloadImage()} disabled={!ascii || exporting}>
+                {exporting ? t('exporting') : t('downloadImage')}
+              </button>
             </div>
           </div>
-          {mediaKind === 'video' ? (
-            videoUrl ? (
-              <video className="result-video" src={videoUrl} controls />
-            ) : (
-              <p className="empty-video">{t('emptyVideoResult')}</p>
-            )
-          ) : (
-            <pre className={sheetClass}>{ascii || t('emptyResult')}</pre>
-          )}
+          <pre className={sheetClass}>{ascii || t('emptyResult')}</pre>
         </section>
       </main>
     </div>

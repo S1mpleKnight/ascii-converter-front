@@ -26,6 +26,6 @@ npm run dev
 
 The page opens at `http://localhost:5173`. During development Vite proxies `/api` to `http://localhost:8080`.
 
-The page submits an image as `POST /api/convert/jobs` and polls `GET /api/convert/jobs/{jobId}`. After a successful convert it can download TXT or an image through `POST /api/export`. A short video goes to `POST /api/convert-video`. Video conversion needs FFmpeg on the API machine.
+The page submits an image as `POST /api/convert/jobs` and polls `GET /api/convert/jobs/{jobId}`. After a successful convert it can download TXT or an image through `POST /api/export`.
 
 Stack notes: [STACK.md](STACK.md).

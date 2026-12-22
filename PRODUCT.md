@@ -17,7 +17,6 @@ Turn a raster image into a monochrome ASCII picture. The page is the first clien
 ## Current page
 
 - Upload JPEG, PNG, GIF, BMP, TIFF, static WebP, HEIC, AVIF, or SVG.
-- Upload MP4, WebM, MOV, or MKV up to 100 MB and 30 seconds, then download an ASCII MP4.
 - Width defaults to 100 characters and can be set from 20 to 400.
 - Height is optional. Empty keeps the automatic proportional height. A set height cannot be smaller than that proportional value and cannot exceed 400.
 - Background defaults to dark, with light characters. The other choice is a light background.
@@ -31,7 +30,6 @@ Turn a raster image into a monochrome ASCII picture. The page is the first clien
 
 - The original image is not stored.
 - HEIC and AVIF are accepted when the server decoder is available. SVG is rasterized on the server. HEIC and AVIF are not export formats.
-- Video conversion needs FFmpeg on the API machine. Without it the page shows the API error.
 - Local development: frontend on its own Vite port, backend at `http://localhost:8080`.
 - Stack: Vite, React, TypeScript, i18next, react-i18next.
 

@@ -119,30 +119,6 @@ export async function waitForConvertJob(
   throw new ConvertError(timeoutMessage, null)
 }
 
-export async function convertVideo(
-  file: File,
-  width: number,
-  height: number | null,
-  background: Background,
-  ramp: Ramp,
-  language: string,
-): Promise<Blob> {
-  const body = convertForm(file, width, height, background, ramp)
-  const response = await fetch(`${apiBaseUrl}/api/convert-video`, {
-    method: 'POST',
-    headers: {
-      'Accept-Language': language,
-    },
-    body,
-  })
-
-  if (!response.ok) {
-    throw await convertError(response)
-  }
-
-  return await response.blob()
-}
-
 function convertForm(
   file: File,
   width: number,
