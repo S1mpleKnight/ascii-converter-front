@@ -156,6 +156,7 @@ select {
 
 .choices {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 2px;
 }
@@ -239,6 +240,10 @@ button:disabled {
 .sheet-light {
   color: #0a0a0a;
   background: #f5f5f5;
+}
+
+.sheet-braille {
+  font-family: "Cascadia Mono", monospace;
 }
 
 .sheet::-webkit-scrollbar {

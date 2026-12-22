@@ -1,4 +1,10 @@
-import { ConvertError, type Background, type ProblemDetails, type Ramp } from './convert'
+import {
+  ConvertError,
+  type Algorithm,
+  type Background,
+  type ProblemDetails,
+  type Ramp,
+} from './convert'
 import type { ExportFormat } from '../exportFormat'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -11,6 +17,7 @@ export async function exportImage(
   ramp: Ramp,
   format: ExportFormat,
   language: string,
+  algorithm: Algorithm,
 ): Promise<Blob> {
   const body = new FormData()
   body.append('file', file)
@@ -21,6 +28,7 @@ export async function exportImage(
   body.append('background', background)
   body.append('ramp', ramp)
   body.append('format', format)
+  body.append('algorithm', algorithm)
 
   const response = await fetch(`${apiBaseUrl}/api/export`, {
     method: 'POST',

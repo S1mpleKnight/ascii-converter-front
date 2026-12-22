@@ -8,7 +8,7 @@ This repository self-hosts IBM Plex Sans and IBM Plex Mono through Fontsource: `
 
 IBM Design Language: IBM Plex is the IBM typeface family. The monospaced face puts every glyph in a 600-unit space. IBM documents Mono for code and for showing code snippets.
 
-`DESIGN.md` in this repo uses IBM Plex Sans for interface text and IBM Plex Mono for the ASCII sheet only. Keep that split.
+`DESIGN.md` in this repo uses IBM Plex Sans for interface text and IBM Plex Mono for the ASCII sheet, except Braille. Keep that split. Braille uses Cascadia Mono so those columns stay even.
 
 IBM publishes Plex under the SIL Open Font License 1.1.
 

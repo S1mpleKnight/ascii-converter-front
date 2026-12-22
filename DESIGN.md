@@ -21,7 +21,8 @@ Black, white, and gray. No warm tint.
 ## Type
 
 - IBM Plex Sans for interface text.
-- IBM Plex Mono for the ASCII sheet only.
+- IBM Plex Mono for the ASCII sheet, except Braille.
+- Cascadia Mono for the Braille sheet so columns stay even.
 
 ## Layout
 

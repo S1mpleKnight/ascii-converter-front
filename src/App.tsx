@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import {
   convertImage,
   ConvertError,
+  type Algorithm,
   type Background,
   type Ramp,
 } from './api/convert'
+import { usesRamp } from './algorithm'
 import { exportImage } from './api/exportImage'
 import { exportFileName } from './exportFileName'
 import {
@@ -14,7 +16,13 @@ import {
   exportFormatFromUpload,
   type ExportFormat,
 } from './exportFormat'
-import { isHeightBelowMinimum, MAX_HEIGHT, proportionalGridHeight } from './gridHeight'
+import {
+  BRAILLE_CELL_ASPECT,
+  CELL_ASPECT,
+  isHeightBelowMinimum,
+  MAX_HEIGHT,
+  proportionalGridHeight,
+} from './gridHeight'
 import './App.css'
 
 const MIN_WIDTH = 20
@@ -67,6 +75,7 @@ function App() {
   const [savedWidth, setSavedWidth] = useState(DEFAULT_WIDTH)
   const [heightInput, setHeightInput] = useState('')
   const [background, setBackground] = useState<Background>('dark')
+  const [algorithm, setAlgorithm] = useState<Algorithm>('brightness')
   const [ramp, setRamp] = useState<Ramp>('short')
   const [ascii, setAscii] = useState('')
   const [resultSize, setResultSize] = useState<{ width: number; height: number } | null>(null)
@@ -80,6 +89,7 @@ function App() {
     height: number | null
     background: Background
     ramp: Ramp
+    algorithm: Algorithm
   } | null>(null)
   const [copied, setCopied] = useState(false)
   const fileRef = useRef<File | null>(null)
@@ -90,9 +100,12 @@ function App() {
   const fileName = file?.name ?? t('noFile')
   const typedWidth = integerInRange(widthInput, MIN_WIDTH, MAX_WIDTH)
   const widthForGrid = typedWidth ?? savedWidth
+  const cellAspect = algorithm === 'braille' ? BRAILLE_CELL_ASPECT : CELL_ASPECT
   const minHeight = imageSize
-    ? proportionalGridHeight(widthForGrid, imageSize.width, imageSize.height)
+    ? proportionalGridHeight(widthForGrid, imageSize.width, imageSize.height, cellAspect)
     : null
+  const rampVisible = usesRamp(algorithm)
+  const sheetAlgorithm = converted?.algorithm ?? algorithm
   const sizeUnknown = Boolean(file) && imageSize === null
   const parsedHeight = heightInput.trim() === '' ? null : Number(heightInput)
   const heightIsBlank = heightInput.trim() === ''
@@ -103,10 +116,10 @@ function App() {
   const heightNeedsBlank = sizeUnknown && !heightIsBlank
   const canConvert = Boolean(file) && typedWidth !== null && !busy && !heightInvalid && !heightTooSmall && !heightNeedsBlank
 
-  const sheetClass = useMemo(
-    () => (background === 'dark' ? 'sheet sheet-dark' : 'sheet sheet-light'),
-    [background],
-  )
+  const sheetClass = useMemo(() => {
+    const tone = background === 'dark' ? 'sheet sheet-dark' : 'sheet sheet-light'
+    return sheetAlgorithm === 'braille' ? `${tone} sheet-braille` : tone
+  }, [background, sheetAlgorithm])
 
   useEffect(() => {
     if (!file) {
@@ -177,6 +190,7 @@ function App() {
         i18n.language,
         abort.signal,
         t('convertTimeout'),
+        algorithm,
       )
       if (fileRef.current !== requestFile || convertRequestRef.current !== requestId) {
         return
@@ -189,6 +203,7 @@ function App() {
         height: heightIsBlank ? null : parsedHeight,
         background,
         ramp,
+        algorithm,
       })
     } catch (caught) {
       if (fileRef.current !== requestFile || convertRequestRef.current !== requestId) {
@@ -254,6 +269,7 @@ function App() {
         converted.ramp,
         exportFormat,
         i18n.language,
+        converted.algorithm,
       )
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -405,29 +421,55 @@ function App() {
           </fieldset>
 
           <fieldset className="field">
-            <legend>{t('rampLabel')}</legend>
+            <legend>{t('algorithmLabel')}</legend>
             <div className="choices">
               <label>
                 <input
                   type="radio"
-                  name="ramp"
-                  checked={ramp === 'short'}
-                  onChange={() => setRamp('short')}
+                  name="algorithm"
+                  checked={algorithm === 'brightness'}
+                  onChange={() => setAlgorithm('brightness')}
                 />
-                {t('rampShort')}
+                {t('algorithmBrightness')}
               </label>
               <label>
                 <input
                   type="radio"
-                  name="ramp"
-                  checked={ramp === 'long'}
-                  onChange={() => setRamp('long')}
+                  name="algorithm"
+                  checked={algorithm === 'braille'}
+                  onChange={() => setAlgorithm('braille')}
                 />
-                {t('rampLong')}
+                {t('algorithmBraille')}
               </label>
             </div>
-            <small>{t('rampHint')}</small>
           </fieldset>
+
+          {rampVisible ? (
+            <fieldset className="field">
+              <legend>{t('rampLabel')}</legend>
+              <div className="choices">
+                <label>
+                  <input
+                    type="radio"
+                    name="ramp"
+                    checked={ramp === 'short'}
+                    onChange={() => setRamp('short')}
+                  />
+                  {t('rampShort')}
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="ramp"
+                    checked={ramp === 'long'}
+                    onChange={() => setRamp('long')}
+                  />
+                  {t('rampLong')}
+                </label>
+              </div>
+              <small>{t('rampHint')}</small>
+            </fieldset>
+          ) : null}
 
           <button type="submit" disabled={!canConvert}>
             {busy ? t('converting') : t('convert')}

@@ -20,6 +20,8 @@ Turn a raster image into a monochrome ASCII picture. The page is the first clien
 - Width defaults to 100 characters and can be set from 20 to 400.
 - Height is optional. Empty keeps the automatic proportional height. A set height cannot be smaller than that proportional value and cannot exceed 400.
 - Background defaults to dark, with light characters. The other choice is a light background.
+- Algorithm defaults to brightness. The two choices are brightness and Braille.
+- The ramp stays visible for brightness. Braille hides it.
 - Submit image conversion as a job, wait until the API finishes, then show the ASCII result.
 - Copy the ASCII text, download a `.txt` file, or download an image of the sheet.
 - Default image format matches the uploaded file when that format can be written. The user can pick JPEG, PNG, GIF, BMP, TIFF, or static WebP.
@@ -35,4 +37,4 @@ Turn a raster image into a monochrome ASCII picture. The page is the first clien
 
 ## Out of scope for now
 
-Color ASCII, saved history, accounts, HEIC/AVIF export, algorithm picker.
+Color ASCII, saved history, accounts, HEIC/AVIF export.

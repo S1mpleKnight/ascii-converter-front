@@ -28,4 +28,16 @@ The page opens at `http://localhost:5173`. During development Vite proxies `/api
 
 The page submits an image as `POST /api/convert/jobs` and polls `GET /api/convert/jobs/{jobId}`. After a successful convert it can download TXT or an image through `POST /api/export`.
 
+## Home server
+
+For a home server, do not run `npm run dev`. Build and serve this page from the API repository Compose overlay. Clone both repositories as siblings, then from `ascii-image-converter`:
+
+```bash
+docker compose -f compose.yaml -f compose.home.yaml up --build -d
+```
+
+The production image builds the Vite page and serves it with nginx. nginx proxies `/api` to the API container, so the browser uses one origin. The default published port is `80`. Details, Windows commands, and `.env` overrides are in the API README.
+
+Local development still uses `npm run dev` on `http://localhost:5173`.
+
 Stack notes: [STACK.md](STACK.md).

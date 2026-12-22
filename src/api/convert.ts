@@ -2,6 +2,8 @@ export type Background = 'dark' | 'light'
 
 export type Ramp = 'short' | 'long'
 
+export type Algorithm = 'brightness' | 'braille'
+
 export type ConvertSuccess = {
   ascii: string
   width: number
@@ -53,8 +55,18 @@ export async function convertImage(
   language: string,
   signal?: AbortSignal,
   timeoutMessage = 'The conversion took too long. Try a smaller image or try again.',
+  algorithm: Algorithm = 'brightness',
 ): Promise<ConvertSuccess> {
-  const accepted = await submitConvertJob(file, width, height, background, ramp, language, signal)
+  const accepted = await submitConvertJob(
+    file,
+    width,
+    height,
+    background,
+    ramp,
+    language,
+    signal,
+    algorithm,
+  )
   return waitForConvertJob(accepted.jobId, language, signal, timeoutMessage)
 }
 
@@ -66,8 +78,9 @@ export async function submitConvertJob(
   ramp: Ramp,
   language: string,
   signal?: AbortSignal,
+  algorithm: Algorithm = 'brightness',
 ): Promise<ConvertJobAccepted> {
-  const body = convertForm(file, width, height, background, ramp)
+  const body = convertForm(file, width, height, background, ramp, algorithm)
   const response = await fetch(`${apiBaseUrl}/api/convert/jobs`, {
     method: 'POST',
     headers: {
@@ -125,6 +138,7 @@ function convertForm(
   height: number | null,
   background: Background,
   ramp: Ramp,
+  algorithm: Algorithm,
 ): FormData {
   const body = new FormData()
   body.append('file', file)
@@ -134,6 +148,7 @@ function convertForm(
   }
   body.append('background', background)
   body.append('ramp', ramp)
+  body.append('algorithm', algorithm)
   return body
 }
 

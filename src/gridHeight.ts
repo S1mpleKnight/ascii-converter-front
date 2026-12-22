@@ -1,8 +1,14 @@
 export const MAX_HEIGHT = 400
-const CELL_ASPECT = 0.6 / 1.05
+export const CELL_ASPECT = 0.6 / 1.05
+export const BRAILLE_CELL_ASPECT = (1200 / 2048) / 1.05
 
-export function proportionalGridHeight(gridWidth: number, imageWidth: number, imageHeight: number): number {
-  const proportional = Math.max(1, Math.round(gridWidth * imageHeight / imageWidth * CELL_ASPECT))
+export function proportionalGridHeight(
+  gridWidth: number,
+  imageWidth: number,
+  imageHeight: number,
+  cellAspect = CELL_ASPECT,
+): number {
+  const proportional = Math.max(1, Math.round(gridWidth * imageHeight / imageWidth * cellAspect))
   return Math.min(MAX_HEIGHT, proportional)
 }
 
