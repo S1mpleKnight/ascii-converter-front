@@ -1,5 +1,7 @@
 export type Background = 'dark' | 'light'
 
+export type Ramp = 'short' | 'long'
+
 export type ConvertSuccess = {
   ascii: string
   width: number
@@ -29,13 +31,19 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 export async function convertImage(
   file: File,
   width: number,
+  height: number | null,
   background: Background,
+  ramp: Ramp,
   language: string,
 ): Promise<ConvertSuccess> {
   const body = new FormData()
   body.append('file', file)
   body.append('width', String(width))
+  if (height !== null) {
+    body.append('height', String(height))
+  }
   body.append('background', background)
+  body.append('ramp', ramp)
 
   const response = await fetch(`${apiBaseUrl}/api/convert`, {
     method: 'POST',
