@@ -16,6 +16,20 @@ export type ProblemDetails = {
   instance?: string
 }
 
+export type ConvertJobAccepted = {
+  jobId: string
+  status: string
+}
+
+export type ConvertJobView = {
+  jobId: string
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
+  ascii?: string
+  width?: number
+  height?: number
+  problem?: ProblemDetails
+}
+
 export class ConvertError extends Error {
   problem: ProblemDetails | null
 
@@ -27,6 +41,8 @@ export class ConvertError extends Error {
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+const pollIntervalMs = 200
+const pollTimeoutMs = 60_000
 
 export async function convertImage(
   file: File,
@@ -35,17 +51,84 @@ export async function convertImage(
   background: Background,
   ramp: Ramp,
   language: string,
+  signal?: AbortSignal,
+  timeoutMessage = 'The conversion took too long. Try a smaller image or try again.',
 ): Promise<ConvertSuccess> {
-  const body = new FormData()
-  body.append('file', file)
-  body.append('width', String(width))
-  if (height !== null) {
-    body.append('height', String(height))
-  }
-  body.append('background', background)
-  body.append('ramp', ramp)
+  const accepted = await submitConvertJob(file, width, height, background, ramp, language, signal)
+  return waitForConvertJob(accepted.jobId, language, signal, timeoutMessage)
+}
 
-  const response = await fetch(`${apiBaseUrl}/api/convert`, {
+export async function submitConvertJob(
+  file: File,
+  width: number,
+  height: number | null,
+  background: Background,
+  ramp: Ramp,
+  language: string,
+  signal?: AbortSignal,
+): Promise<ConvertJobAccepted> {
+  const body = convertForm(file, width, height, background, ramp)
+  const response = await fetch(`${apiBaseUrl}/api/convert/jobs`, {
+    method: 'POST',
+    headers: {
+      'Accept-Language': language,
+    },
+    body,
+    signal,
+  })
+
+  if (!response.ok) {
+    throw await convertError(response)
+  }
+
+  return (await response.json()) as ConvertJobAccepted
+}
+
+export async function waitForConvertJob(
+  jobId: string,
+  language: string,
+  signal?: AbortSignal,
+  timeoutMessage = 'The conversion took too long. Try a smaller image or try again.',
+): Promise<ConvertSuccess> {
+  const deadline = Date.now() + pollTimeoutMs
+  while (Date.now() < deadline) {
+    throwIfAborted(signal)
+    const response = await fetch(`${apiBaseUrl}/api/convert/jobs/${jobId}`, {
+      headers: {
+        'Accept-Language': language,
+      },
+      signal,
+    })
+    if (!response.ok) {
+      throw await convertError(response)
+    }
+    const job = (await response.json()) as ConvertJobView
+    if (job.status === 'SUCCEEDED') {
+      if (job.ascii === undefined || job.width === undefined || job.height === undefined) {
+        throw new ConvertError('The converter finished without an ASCII result.', null)
+      }
+      return { ascii: job.ascii, width: job.width, height: job.height }
+    }
+    if (job.status === 'FAILED') {
+      const problem = job.problem ?? null
+      const message = problem?.detail ?? problem?.title ?? 'Conversion failed'
+      throw new ConvertError(message, problem)
+    }
+    await sleep(pollIntervalMs, signal)
+  }
+  throw new ConvertError(timeoutMessage, null)
+}
+
+export async function convertVideo(
+  file: File,
+  width: number,
+  height: number | null,
+  background: Background,
+  ramp: Ramp,
+  language: string,
+): Promise<Blob> {
+  const body = convertForm(file, width, height, background, ramp)
+  const response = await fetch(`${apiBaseUrl}/api/convert-video`, {
     method: 'POST',
     headers: {
       'Accept-Language': language,
@@ -54,12 +137,34 @@ export async function convertImage(
   })
 
   if (!response.ok) {
-    const problem = await readProblem(response)
-    const message = problem?.detail ?? problem?.title ?? response.statusText
-    throw new ConvertError(message, problem)
+    throw await convertError(response)
   }
 
-  return (await response.json()) as ConvertSuccess
+  return await response.blob()
+}
+
+function convertForm(
+  file: File,
+  width: number,
+  height: number | null,
+  background: Background,
+  ramp: Ramp,
+): FormData {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('width', String(width))
+  if (height !== null) {
+    body.append('height', String(height))
+  }
+  body.append('background', background)
+  body.append('ramp', ramp)
+  return body
+}
+
+async function convertError(response: Response): Promise<ConvertError> {
+  const problem = await readProblem(response)
+  const message = problem?.detail ?? problem?.title ?? response.statusText
+  return new ConvertError(message, problem)
 }
 
 async function readProblem(response: Response): Promise<ProblemDetails | null> {
@@ -73,4 +178,24 @@ async function readProblem(response: Response): Promise<ProblemDetails | null> {
   } catch {
     return null
   }
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('The conversion was cancelled.', 'AbortError')
+  }
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    function onAbort() {
+      clearTimeout(timer)
+      reject(new DOMException('The conversion was cancelled.', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
