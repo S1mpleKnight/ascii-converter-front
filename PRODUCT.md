@@ -14,23 +14,27 @@ Assumption: the first audience is the project owner working locally, plus anyone
 
 Turn a raster image into a monochrome ASCII picture. The page is the first client of the Spring Boot API in the neighboring `ascii-image-converter` repository.
 
-## First release
+## Current page
 
-- Upload JPEG, PNG, GIF, BMP, TIFF, or static WebP.
+- Upload JPEG, PNG, GIF, BMP, TIFF, static WebP, HEIC, AVIF, or SVG.
+- Upload MP4, WebM, MOV, or MKV up to 100 MB and 30 seconds, then download an ASCII MP4.
 - Width defaults to 100 characters and can be set from 20 to 400.
 - Height is optional. Empty keeps the automatic proportional height. A set height cannot be smaller than that proportional value and cannot exceed 400.
 - Background defaults to dark, with light characters. The other choice is a light background.
-- Show the ASCII result, then copy it or download a `.txt` file.
+- Submit image conversion as a job, wait until the API finishes, then show the ASCII result.
+- Copy the ASCII text, download a `.txt` file, or download an image of the sheet.
+- Default image format matches the uploaded file when that format can be written. The user can pick JPEG, PNG, GIF, BMP, TIFF, or static WebP.
 - Interface languages: English and Russian. Default language is English.
 - API error titles and details come from the backend. The page translates only its own labels.
 
 ## Constraints
 
 - The original image is not stored.
-- HEIC, AVIF, and SVG are rejected by the API with a clear error.
+- HEIC and AVIF are accepted when the server decoder is available. SVG is rasterized on the server. HEIC and AVIF are not export formats.
+- Video conversion needs FFmpeg on the API machine. Without it the page shows the API error.
 - Local development: frontend on its own Vite port, backend at `http://localhost:8080`.
 - Stack: Vite, React, TypeScript, i18next, react-i18next.
 
-## Out of scope for the first release
+## Out of scope for now
 
-Color ASCII, PNG export, saved history, accounts.
+Color ASCII, saved history, accounts, HEIC/AVIF export, algorithm picker.
