@@ -44,8 +44,10 @@ export class ConvertError extends Error {
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
-const pollIntervalMs = 200
-const pollTimeoutMs = 60_000
+const pollIntervalMs = 500
+const pollBackoffFactor = 1.5
+const pollIntervalMaxMs = 2_000
+const pollTimeoutMs = 300_000
 
 export async function convertImage(
   file: File,
@@ -106,6 +108,7 @@ export async function waitForConvertJob(
   timeoutMessage = 'The conversion took too long. Try a smaller image or try again.',
 ): Promise<ConvertSuccess> {
   const deadline = Date.now() + pollTimeoutMs
+  let interval = pollIntervalMs
   while (Date.now() < deadline) {
     throwIfAborted(signal)
     const response = await fetch(`${apiBaseUrl}/api/convert/jobs/${jobId}`, {
@@ -129,7 +132,12 @@ export async function waitForConvertJob(
       const message = problem?.detail ?? problem?.title ?? 'Conversion failed'
       throw new ConvertError(message, problem)
     }
-    await sleep(pollIntervalMs, signal)
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+      break
+    }
+    await sleep(Math.min(interval, remaining), signal)
+    interval = Math.min(pollIntervalMaxMs, Math.round(interval * pollBackoffFactor))
   }
   throw new ConvertError(timeoutMessage, null)
 }

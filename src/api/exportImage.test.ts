@@ -3,11 +3,13 @@ import { ConvertError } from './convert'
 import { exportImage } from './exportImage'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 test('export submits a job, polls until success, and downloads the file', async () => {
+  vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
     .mockResolvedValueOnce(
@@ -27,7 +29,9 @@ test('export submits a job, polls until success, and downloads the file', async 
     )
   vi.stubGlobal('fetch', fetchMock)
 
-  const blob = await exportImage('job-1', 'png', 'en')
+  const pending = exportImage('job-1', 'png', 'en')
+  await vi.runAllTimersAsync()
+  const blob = await pending
 
   expect(await blob.text()).toBe('png-bytes')
   expect(fetchMock).toHaveBeenCalledTimes(4)
@@ -41,6 +45,7 @@ test('export submits a job, polls until success, and downloads the file', async 
 })
 
 test('failed export job surfaces problem detail', async () => {
+  vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
     .mockResolvedValueOnce(jsonResponse(202, { exportJobId: 'export-2', status: 'QUEUED' }))
@@ -57,13 +62,44 @@ test('failed export job surfaces problem detail', async () => {
     )
   vi.stubGlobal('fetch', fetchMock)
 
-  await expect(exportImage('job-2', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+  const pending = exportImage('job-2', 'png', 'en')
+  const assertion = expect(pending).rejects.toSatisfy((caught: unknown) => {
     return (
       caught instanceof ConvertError &&
       caught.message === 'The finished convert job could not be rendered.' &&
       caught.problem?.title === 'Export failed'
     )
   })
+  await vi.runAllTimersAsync()
+  await assertion
+})
+
+test('export keeps polling after 60s while the job is still queued or running', async () => {
+  vi.useFakeTimers()
+  const startedAt = Date.now()
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/export/jobs')) {
+      return jsonResponse(202, { exportJobId: 'export-3', status: 'QUEUED' })
+    }
+    if (url.endsWith('/file')) {
+      return new Response(new Blob(['png-bytes'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    }
+    if (Date.now() - startedAt < 61_000) {
+      return jsonResponse(200, { exportJobId: 'export-3', status: 'RUNNING' })
+    }
+    return jsonResponse(200, { exportJobId: 'export-3', status: 'SUCCEEDED' })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const pending = exportImage('job-3', 'png', 'en')
+  await vi.advanceTimersByTimeAsync(70_000)
+  const blob = await pending
+
+  expect(await blob.text()).toBe('png-bytes')
 })
 
 test('export submit failure surfaces Problem Details', async () => {

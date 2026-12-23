@@ -2,11 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { convertImage, ConvertError } from './convert'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 test('convert submits a job, polls until success, and returns ascii', async () => {
+  vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
     .mockResolvedValueOnce(
@@ -27,7 +29,9 @@ test('convert submits a job, polls until success, and returns ascii', async () =
   vi.stubGlobal('fetch', fetchMock)
 
   const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
-  const result = await convertImage(file, 20, null, 'dark', 'short', 'en')
+  const pending = convertImage(file, 20, null, 'dark', 'short', 'en')
+  await vi.runAllTimersAsync()
+  const result = await pending
 
   expect(result).toEqual({ ascii: '@@', width: 20, height: 11, jobId: 'job-1' })
   expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -36,6 +40,7 @@ test('convert submits a job, polls until success, and returns ascii', async () =
 })
 
 test('failed job surfaces problem detail', async () => {
+  vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
     .mockResolvedValueOnce(jsonResponse(202, { jobId: 'job-2', status: 'QUEUED' }))
@@ -49,7 +54,97 @@ test('failed job surfaces problem detail', async () => {
   vi.stubGlobal('fetch', fetchMock)
 
   const file = new File(['x'], 'broken.jpg', { type: 'image/jpeg' })
-  await expect(convertImage(file, 20, null, 'dark', 'short', 'en')).rejects.toBeInstanceOf(ConvertError)
+  const pending = convertImage(file, 20, null, 'dark', 'short', 'en')
+  const assertion = expect(pending).rejects.toBeInstanceOf(ConvertError)
+  await vi.runAllTimersAsync()
+  await assertion
+})
+
+test('convert keeps polling after 60s while the job is still queued or running', async () => {
+  vi.useFakeTimers()
+  const startedAt = Date.now()
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/convert/jobs')) {
+      return jsonResponse(202, { jobId: 'job-3', status: 'QUEUED' })
+    }
+    if (Date.now() - startedAt < 61_000) {
+      return jsonResponse(200, { jobId: 'job-3', status: 'RUNNING' })
+    }
+    return jsonResponse(200, {
+      jobId: 'job-3',
+      status: 'SUCCEEDED',
+      ascii: '##',
+      width: 20,
+      height: 11,
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'slow.heic', { type: 'image/heic' })
+  const pending = convertImage(file, 20, null, 'dark', 'short', 'en')
+  await vi.advanceTimersByTimeAsync(70_000)
+  const result = await pending
+
+  expect(result).toEqual({ ascii: '##', width: 20, height: 11, jobId: 'job-3' })
+})
+
+test('convert times out after five minutes of queued or running polls', async () => {
+  vi.useFakeTimers()
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/convert/jobs')) {
+      return jsonResponse(202, { jobId: 'job-4', status: 'QUEUED' })
+    }
+    return jsonResponse(200, { jobId: 'job-4', status: 'QUEUED' })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'queued.jpg', { type: 'image/jpeg' })
+  const pending = convertImage(file, 20, null, 'dark', 'short', 'en')
+  const assertion = expect(pending).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'The conversion took too long. Try a smaller image or try again.'
+    )
+  })
+  await vi.advanceTimersByTimeAsync(300_000)
+  await assertion
+})
+
+test('convert poll delay grows and then stays at the backoff cap', async () => {
+  vi.useFakeTimers()
+  const pollTimes: number[] = []
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/convert/jobs')) {
+      return jsonResponse(202, { jobId: 'job-5', status: 'QUEUED' })
+    }
+    pollTimes.push(Date.now())
+    if (pollTimes.length < 8) {
+      return jsonResponse(200, { jobId: 'job-5', status: 'RUNNING' })
+    }
+    return jsonResponse(200, {
+      jobId: 'job-5',
+      status: 'SUCCEEDED',
+      ascii: '..',
+      width: 20,
+      height: 11,
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
+  const pending = convertImage(file, 20, null, 'dark', 'short', 'en')
+  await vi.runAllTimersAsync()
+  await pending
+
+  const delays = pollTimes.slice(1).map((time, index) => time - pollTimes[index]!)
+  expect(delays[0]).toBe(500)
+  expect(delays[1]).toBe(750)
+  expect(delays[2]).toBe(1125)
+  expect(delays[3]).toBe(1688)
+  expect(delays.slice(4).every((delay) => delay === 2000)).toBe(true)
 })
 
 function jsonResponse(status: number, body: unknown): Response {
