@@ -21,7 +21,8 @@ Docker documentation recommends:
 - final stage on `nginx:1.30.9-alpine` copies `dist` to `/usr/share/nginx/html`;
 - `nginx.conf` is copied to `/etc/nginx/conf.d/default.conf`;
 - `/api/` is reverse-proxied to `http://api:8080`, so the browser stays on one origin;
-- nginx forwards `Host` and `X-Forwarded-Host` as `$http_host`, including a non-default port, and `X-Forwarded-Proto` as `$scheme`;
+- nginx forwards `Host` and `X-Forwarded-Host` as `$http_host`, including a non-default port;
+- nginx forwards `X-Forwarded-Proto` from the incoming header when Cloudflare or another proxy already set it, and otherwise uses `$scheme`;
 - nginx resolves `api` at request time through Docker DNS `127.0.0.11`, so the web container can start before the API hostname is cached;
 - `client_max_body_size` is `52m` to match the API multipart limit;
 - `proxy_read_timeout` and `proxy_send_timeout` are `300s` because image jobs and export can run longer than the nginx default of 60s;
