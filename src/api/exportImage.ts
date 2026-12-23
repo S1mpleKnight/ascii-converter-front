@@ -13,8 +13,10 @@ export type ExportJobView = {
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
-const pollIntervalMs = 200
-const pollTimeoutMs = 60_000
+const pollIntervalMs = 500
+const pollBackoffFactor = 1.5
+const pollIntervalMaxMs = 2_000
+const pollTimeoutMs = 300_000
 
 export async function exportImage(
   convertJobId: string,
@@ -58,6 +60,7 @@ export async function waitForExportJob(
   timeoutMessage = 'The export took too long. Try again.',
 ): Promise<void> {
   const deadline = Date.now() + pollTimeoutMs
+  let interval = pollIntervalMs
   while (Date.now() < deadline) {
     throwIfAborted(signal)
     const response = await fetch(`${apiBaseUrl}/api/export/jobs/${exportJobId}`, {
@@ -78,7 +81,12 @@ export async function waitForExportJob(
       const message = problem?.detail ?? problem?.title ?? 'Export failed'
       throw new ConvertError(message, problem)
     }
-    await sleep(pollIntervalMs, signal)
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+      break
+    }
+    await sleep(Math.min(interval, remaining), signal)
+    interval = Math.min(pollIntervalMaxMs, Math.round(interval * pollBackoffFactor))
   }
   throw new ConvertError(timeoutMessage, null)
 }
