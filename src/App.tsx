@@ -85,6 +85,7 @@ function App() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png')
   const [converted, setConverted] = useState<{
     jobId: string
+    accessToken: string
     fileName: string
     algorithm: Algorithm
   } | null>(null)
@@ -196,6 +197,7 @@ function App() {
       setResultSize({ width: result.width, height: result.height })
       setConverted({
         jobId: result.jobId,
+        accessToken: result.accessToken,
         fileName: requestFile.name,
         algorithm,
       })
@@ -257,6 +259,7 @@ function App() {
     try {
       const blob = await exportImage(
         converted.jobId,
+        converted.accessToken,
         exportFormat,
         i18n.language,
         undefined,

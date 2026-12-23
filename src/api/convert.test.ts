@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { convertImage, ConvertError } from './convert'
+import { convertImage, ConvertError, JOB_ACCESS_TOKEN_HEADER } from './convert'
+
+const CONVERT_ACCESS_TOKEN = 'convert-token-a'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -12,7 +14,7 @@ test('convert submits a job, polls until success, and returns ascii', async () =
   const fetchMock = vi.fn()
   fetchMock
     .mockResolvedValueOnce(
-      jsonResponse(202, { jobId: 'job-1', status: 'QUEUED' }),
+      jsonResponse(202, { jobId: 'job-1', accessToken: CONVERT_ACCESS_TOKEN, status: 'QUEUED' }),
     )
     .mockResolvedValueOnce(
       jsonResponse(200, { jobId: 'job-1', status: 'RUNNING' }),
@@ -33,10 +35,19 @@ test('convert submits a job, polls until success, and returns ascii', async () =
   await vi.runAllTimersAsync()
   const result = await pending
 
-  expect(result).toEqual({ ascii: '@@', width: 20, height: 11, jobId: 'job-1' })
+  expect(result).toEqual({
+    ascii: '@@',
+    width: 20,
+    height: 11,
+    jobId: 'job-1',
+    accessToken: CONVERT_ACCESS_TOKEN,
+  })
   expect(fetchMock).toHaveBeenCalledTimes(3)
   expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/convert/jobs')
   expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/convert/jobs/job-1')
+  expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+    headers: { [JOB_ACCESS_TOKEN_HEADER]: CONVERT_ACCESS_TOKEN },
+  })
 })
 
 test('queue-full 409 surfaces problem detail', async () => {
@@ -107,7 +118,7 @@ test('failed job surfaces problem detail', async () => {
   vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
-    .mockResolvedValueOnce(jsonResponse(202, { jobId: 'job-2', status: 'QUEUED' }))
+    .mockResolvedValueOnce(jsonResponse(202, { jobId: 'job-2', accessToken: CONVERT_ACCESS_TOKEN, status: 'QUEUED' }))
     .mockResolvedValueOnce(
       jsonResponse(200, {
         jobId: 'job-2',
@@ -130,7 +141,7 @@ test('convert keeps polling after 60s while the job is still queued or running',
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.endsWith('/api/convert/jobs')) {
-      return jsonResponse(202, { jobId: 'job-3', status: 'QUEUED' })
+      return jsonResponse(202, { jobId: 'job-3', accessToken: CONVERT_ACCESS_TOKEN, status: 'QUEUED' })
     }
     if (Date.now() - startedAt < 61_000) {
       return jsonResponse(200, { jobId: 'job-3', status: 'RUNNING' })
@@ -150,7 +161,13 @@ test('convert keeps polling after 60s while the job is still queued or running',
   await vi.advanceTimersByTimeAsync(70_000)
   const result = await pending
 
-  expect(result).toEqual({ ascii: '##', width: 20, height: 11, jobId: 'job-3' })
+  expect(result).toEqual({
+    ascii: '##',
+    width: 20,
+    height: 11,
+    jobId: 'job-3',
+    accessToken: CONVERT_ACCESS_TOKEN,
+  })
 })
 
 test('convert times out after five minutes of queued or running polls', async () => {
@@ -158,7 +175,7 @@ test('convert times out after five minutes of queued or running polls', async ()
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.endsWith('/api/convert/jobs')) {
-      return jsonResponse(202, { jobId: 'job-4', status: 'QUEUED' })
+      return jsonResponse(202, { jobId: 'job-4', accessToken: CONVERT_ACCESS_TOKEN, status: 'QUEUED' })
     }
     return jsonResponse(200, { jobId: 'job-4', status: 'QUEUED' })
   })
@@ -182,7 +199,7 @@ test('convert poll delay grows and then stays at the backoff cap', async () => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.endsWith('/api/convert/jobs')) {
-      return jsonResponse(202, { jobId: 'job-5', status: 'QUEUED' })
+      return jsonResponse(202, { jobId: 'job-5', accessToken: CONVERT_ACCESS_TOKEN, status: 'QUEUED' })
     }
     pollTimes.push(Date.now())
     if (pollTimes.length < 8) {

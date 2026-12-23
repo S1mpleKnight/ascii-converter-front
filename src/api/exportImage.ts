@@ -1,8 +1,14 @@
-import { ConvertError, convertError, type ProblemDetails } from './convert'
+import {
+  ConvertError,
+  convertError,
+  JOB_ACCESS_TOKEN_HEADER,
+  type ProblemDetails,
+} from './convert'
 import type { ExportFormat } from '../exportFormat'
 
 export type ExportJobAccepted = {
   exportJobId: string
+  accessToken: string
   status: string
 }
 
@@ -20,18 +26,20 @@ const pollTimeoutMs = 300_000
 
 export async function exportImage(
   convertJobId: string,
+  convertAccessToken: string,
   format: ExportFormat,
   language: string,
   signal?: AbortSignal,
   timeoutMessage = 'The export took too long. Try again.',
 ): Promise<Blob> {
-  const accepted = await submitExportJob(convertJobId, format, language, signal)
-  await waitForExportJob(accepted.exportJobId, language, signal, timeoutMessage)
-  return downloadExportFile(accepted.exportJobId, language, signal)
+  const accepted = await submitExportJob(convertJobId, convertAccessToken, format, language, signal)
+  await waitForExportJob(accepted.exportJobId, accepted.accessToken, language, signal, timeoutMessage)
+  return downloadExportFile(accepted.exportJobId, accepted.accessToken, language, signal)
 }
 
 export async function submitExportJob(
   convertJobId: string,
+  convertAccessToken: string,
   format: ExportFormat,
   language: string,
   signal?: AbortSignal,
@@ -41,6 +49,7 @@ export async function submitExportJob(
     headers: {
       'Accept-Language': language,
       'Content-Type': 'application/json',
+      [JOB_ACCESS_TOKEN_HEADER]: convertAccessToken,
     },
     body: JSON.stringify({ convertJobId, format }),
     signal,
@@ -55,6 +64,7 @@ export async function submitExportJob(
 
 export async function waitForExportJob(
   exportJobId: string,
+  accessToken: string,
   language: string,
   signal?: AbortSignal,
   timeoutMessage = 'The export took too long. Try again.',
@@ -66,6 +76,7 @@ export async function waitForExportJob(
     const response = await fetch(`${apiBaseUrl}/api/export/jobs/${exportJobId}`, {
       headers: {
         'Accept-Language': language,
+        [JOB_ACCESS_TOKEN_HEADER]: accessToken,
       },
       signal,
     })
@@ -93,12 +104,14 @@ export async function waitForExportJob(
 
 export async function downloadExportFile(
   exportJobId: string,
+  accessToken: string,
   language: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
   const response = await fetch(`${apiBaseUrl}/api/export/jobs/${exportJobId}/file`, {
     headers: {
       'Accept-Language': language,
+      [JOB_ACCESS_TOKEN_HEADER]: accessToken,
     },
     signal,
   })

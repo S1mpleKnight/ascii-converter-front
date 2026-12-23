@@ -6,11 +6,14 @@ export type Ramp = 'short' | 'long'
 
 export type Algorithm = 'brightness' | 'braille'
 
+export const JOB_ACCESS_TOKEN_HEADER = 'X-Job-Access-Token'
+
 export type ConvertSuccess = {
   ascii: string
   width: number
   height: number
   jobId: string
+  accessToken: string
 }
 
 export type ProblemDetails = {
@@ -24,6 +27,7 @@ export type ProblemDetails = {
 
 export type ConvertJobAccepted = {
   jobId: string
+  accessToken: string
   status: string
 }
 
@@ -73,8 +77,14 @@ export async function convertImage(
     signal,
     algorithm,
   )
-  const result = await waitForConvertJob(accepted.jobId, language, signal, timeoutMessage)
-  return { ...result, jobId: accepted.jobId }
+  const result = await waitForConvertJob(
+    accepted.jobId,
+    accepted.accessToken,
+    language,
+    signal,
+    timeoutMessage,
+  )
+  return { ...result, jobId: accepted.jobId, accessToken: accepted.accessToken }
 }
 
 export async function submitConvertJob(
@@ -106,6 +116,7 @@ export async function submitConvertJob(
 
 export async function waitForConvertJob(
   jobId: string,
+  accessToken: string,
   language: string,
   signal?: AbortSignal,
   timeoutMessage = 'The conversion took too long. Try a smaller image or try again.',
@@ -117,6 +128,7 @@ export async function waitForConvertJob(
     const response = await fetch(`${apiBaseUrl}/api/convert/jobs/${jobId}`, {
       headers: {
         'Accept-Language': language,
+        [JOB_ACCESS_TOKEN_HEADER]: accessToken,
       },
       signal,
     })
@@ -128,7 +140,7 @@ export async function waitForConvertJob(
       if (job.ascii === undefined || job.width === undefined || job.height === undefined) {
         throw new ConvertError('The converter finished without an ASCII result.', null)
       }
-      return { ascii: job.ascii, width: job.width, height: job.height, jobId }
+      return { ascii: job.ascii, width: job.width, height: job.height, jobId, accessToken }
     }
     if (job.status === 'FAILED') {
       const problem = job.problem ?? null

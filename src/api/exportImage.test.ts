@@ -1,6 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { ConvertError } from './convert'
+import { ConvertError, JOB_ACCESS_TOKEN_HEADER } from './convert'
 import { exportImage } from './exportImage'
+
+const CONVERT_ACCESS_TOKEN = 'convert-token-a'
+const EXPORT_ACCESS_TOKEN = 'export-token-b'
+
+function acceptedExport(exportJobId: string) {
+  return jsonResponse(202, { exportJobId, accessToken: EXPORT_ACCESS_TOKEN, status: 'QUEUED' })
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -12,9 +19,7 @@ test('export submits a job, polls until success, and downloads the file', async 
   vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
-    .mockResolvedValueOnce(
-      jsonResponse(202, { exportJobId: 'export-1', status: 'QUEUED' }),
-    )
+    .mockResolvedValueOnce(acceptedExport('export-1'))
     .mockResolvedValueOnce(
       jsonResponse(200, { exportJobId: 'export-1', status: 'RUNNING' }),
     )
@@ -29,7 +34,7 @@ test('export submits a job, polls until success, and downloads the file', async 
     )
   vi.stubGlobal('fetch', fetchMock)
 
-  const pending = exportImage('job-1', 'png', 'en')
+  const pending = exportImage('job-1', CONVERT_ACCESS_TOKEN, 'png', 'en')
   await vi.runAllTimersAsync()
   const blob = await pending
 
@@ -39,6 +44,10 @@ test('export submits a job, polls until success, and downloads the file', async 
   expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
     method: 'POST',
     body: JSON.stringify({ convertJobId: 'job-1', format: 'png' }),
+    headers: { [JOB_ACCESS_TOKEN_HEADER]: CONVERT_ACCESS_TOKEN },
+  })
+  expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+    headers: { [JOB_ACCESS_TOKEN_HEADER]: EXPORT_ACCESS_TOKEN },
   })
   expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/export/jobs/export-1')
   expect(String(fetchMock.mock.calls[3]?.[0])).toContain('/api/export/jobs/export-1/file')
@@ -48,7 +57,7 @@ test('failed export job surfaces problem detail', async () => {
   vi.useFakeTimers()
   const fetchMock = vi.fn()
   fetchMock
-    .mockResolvedValueOnce(jsonResponse(202, { exportJobId: 'export-2', status: 'QUEUED' }))
+    .mockResolvedValueOnce(acceptedExport('export-2'))
     .mockResolvedValueOnce(
       jsonResponse(200, {
         exportJobId: 'export-2',
@@ -62,7 +71,7 @@ test('failed export job surfaces problem detail', async () => {
     )
   vi.stubGlobal('fetch', fetchMock)
 
-  const pending = exportImage('job-2', 'png', 'en')
+  const pending = exportImage('job-2', CONVERT_ACCESS_TOKEN, 'png', 'en')
   const assertion = expect(pending).rejects.toSatisfy((caught: unknown) => {
     return (
       caught instanceof ConvertError &&
@@ -80,7 +89,7 @@ test('export keeps polling after 60s while the job is still queued or running', 
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.endsWith('/api/export/jobs')) {
-      return jsonResponse(202, { exportJobId: 'export-3', status: 'QUEUED' })
+      return acceptedExport('export-3')
     }
     if (url.endsWith('/file')) {
       return new Response(new Blob(['png-bytes'], { type: 'image/png' }), {
@@ -95,7 +104,7 @@ test('export keeps polling after 60s while the job is still queued or running', 
   })
   vi.stubGlobal('fetch', fetchMock)
 
-  const pending = exportImage('job-3', 'png', 'en')
+  const pending = exportImage('job-3', CONVERT_ACCESS_TOKEN, 'png', 'en')
   await vi.advanceTimersByTimeAsync(70_000)
   const blob = await pending
 
@@ -105,7 +114,7 @@ test('export keeps polling after 60s while the job is still queued or running', 
 test('export-not-ready 409 surfaces problem detail', async () => {
   const fetchMock = vi.fn()
   fetchMock
-    .mockResolvedValueOnce(jsonResponse(202, { exportJobId: 'export-3', status: 'QUEUED' }))
+    .mockResolvedValueOnce(acceptedExport('export-3'))
     .mockResolvedValueOnce(jsonResponse(200, { exportJobId: 'export-3', status: 'SUCCEEDED' }))
     .mockResolvedValueOnce(
       jsonResponse(409, {
@@ -117,7 +126,7 @@ test('export-not-ready 409 surfaces problem detail', async () => {
     )
   vi.stubGlobal('fetch', fetchMock)
 
-  await expect(exportImage('job-3', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+  await expect(exportImage('job-3', CONVERT_ACCESS_TOKEN, 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
     return (
       caught instanceof ConvertError &&
       caught.message === 'The export job has not finished yet.' &&
@@ -138,7 +147,7 @@ test('nginx 429 on export surfaces retry message', async () => {
   )
   vi.stubGlobal('fetch', fetchMock)
 
-  await expect(exportImage('job-4', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+  await expect(exportImage('job-4', CONVERT_ACCESS_TOKEN, 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
     return (
       caught instanceof ConvertError &&
       caught.message === 'Too many requests from this address. Wait a moment and try again.' &&
@@ -158,13 +167,15 @@ test('export submit failure surfaces Problem Details', async () => {
   )
   vi.stubGlobal('fetch', fetchMock)
 
-  await expect(exportImage('missing-job', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+  await expect(exportImage('missing-job', CONVERT_ACCESS_TOKEN, 'png', 'en')).rejects.toSatisfy(
+    (caught: unknown) => {
     return (
       caught instanceof ConvertError &&
       caught.message === 'No finished convert job matches that id.' &&
       caught.problem?.title === 'Convert job not found'
     )
-  })
+  },
+  )
 })
 
 function jsonResponse(status: number, body: unknown): Response {
