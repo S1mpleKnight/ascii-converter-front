@@ -84,11 +84,8 @@ function App() {
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png')
   const [converted, setConverted] = useState<{
-    file: File
-    width: number
-    height: number | null
-    background: Background
-    ramp: Ramp
+    jobId: string
+    fileName: string
     algorithm: Algorithm
   } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -198,11 +195,8 @@ function App() {
       setAscii(result.ascii)
       setResultSize({ width: result.width, height: result.height })
       setConverted({
-        file: requestFile,
-        width: typedWidth,
-        height: heightIsBlank ? null : parsedHeight,
-        background,
-        ramp,
+        jobId: result.jobId,
+        fileName: requestFile.name,
         algorithm,
       })
     } catch (caught) {
@@ -262,19 +256,16 @@ function App() {
     setError('')
     try {
       const blob = await exportImage(
-        converted.file,
-        converted.width,
-        converted.height,
-        converted.background,
-        converted.ramp,
+        converted.jobId,
         exportFormat,
         i18n.language,
-        converted.algorithm,
+        undefined,
+        t('exportTimeout'),
       )
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = exportFileName(converted.file.name, `-ascii.${exportExtension(exportFormat)}`)
+      link.download = exportFileName(converted.fileName, `-ascii.${exportExtension(exportFormat)}`)
       link.click()
       URL.revokeObjectURL(url)
     } catch (caught) {

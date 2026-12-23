@@ -35,6 +35,7 @@
   "download": "Download TXT",
   "downloadImage": "Download image",
   "exporting": "Exporting…",
+  "exportTimeout": "The export took too long. Try again.",
   "exportFormat": "Image format",
   "exportFormat_jpeg": "JPEG",
   "exportFormat_png": "PNG",

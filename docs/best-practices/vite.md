@@ -28,7 +28,7 @@ Restart the dev server after changing `.env` files. Keep `*.local` env files out
 
 ## Dev proxy
 
-`server.proxy` applies to the dev server. A key such as `/api` forwards matching paths to the target. This repo proxies `/api` to `http://localhost:8080` with `changeOrigin: true`.
+`server.proxy` applies to the dev server. A key such as `/api` forwards matching paths to the target. This repo proxies `/api` to `http://localhost:8080` with `changeOrigin: true`. The proxy `configure` hook removes the browser `Origin` header on forwarded requests. The page already calls `/api` on its own origin, so Spring should see a same-origin request even when Vite is not on port 5173. Direct browser calls to `http://localhost:8080` still use the API CORS allowlist.
 
 ## Sources
 

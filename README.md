@@ -26,7 +26,7 @@ npm run dev
 
 The page opens at `http://localhost:5173`. During development Vite proxies `/api` to `http://localhost:8080`.
 
-The page submits an image as `POST /api/convert/jobs` and polls `GET /api/convert/jobs/{jobId}`. After a successful convert it can download TXT or an image through `POST /api/export`.
+The page submits an image as `POST /api/convert/jobs` and polls `GET /api/convert/jobs/{jobId}`. After a successful convert it can download TXT from the shown ASCII, or download an image by submitting `POST /api/export/jobs` with the convert job id, polling `GET /api/export/jobs/{exportJobId}`, then fetching `GET /api/export/jobs/{exportJobId}/file`. The original file is not uploaded again for image download.
 
 ## Home server
 
@@ -36,7 +36,7 @@ For a home server, do not run `npm run dev`. Build and serve this page from the 
 docker compose -f compose.yaml -f compose.home.yaml up --build -d
 ```
 
-The production image builds the Vite page and serves it with nginx. nginx proxies `/api` to the API container, so the browser uses one origin. The default published port is `80`. Details, Windows commands, and `.env` overrides are in the API README.
+The production image builds the Vite page and serves it with nginx. nginx proxies `/api` to the API container, so the browser uses one origin. nginx limits POST `/api/` to 2 requests per second per IP with burst 8, GET `/api/` to 20 requests per second with burst 40, and 20 concurrent connections per IP. Excess requests return HTTP 409. The default published port is `80`. Details, Windows commands, and `.env` overrides are in the API README.
 
 Local development still uses `npm run dev` on `http://localhost:5173`.
 

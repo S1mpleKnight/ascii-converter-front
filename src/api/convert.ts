@@ -8,6 +8,7 @@ export type ConvertSuccess = {
   ascii: string
   width: number
   height: number
+  jobId: string
 }
 
 export type ProblemDetails = {
@@ -67,7 +68,8 @@ export async function convertImage(
     signal,
     algorithm,
   )
-  return waitForConvertJob(accepted.jobId, language, signal, timeoutMessage)
+  const result = await waitForConvertJob(accepted.jobId, language, signal, timeoutMessage)
+  return { ...result, jobId: accepted.jobId }
 }
 
 export async function submitConvertJob(
@@ -120,7 +122,7 @@ export async function waitForConvertJob(
       if (job.ascii === undefined || job.width === undefined || job.height === undefined) {
         throw new ConvertError('The converter finished without an ASCII result.', null)
       }
-      return { ascii: job.ascii, width: job.width, height: job.height }
+      return { ascii: job.ascii, width: job.width, height: job.height, jobId }
     }
     if (job.status === 'FAILED') {
       const problem = job.problem ?? null

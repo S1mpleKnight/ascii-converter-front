@@ -35,6 +35,7 @@
   "download": "Скачать TXT",
   "downloadImage": "Скачать изображение",
   "exporting": "Выгрузка…",
+  "exportTimeout": "Выгрузка заняла слишком много времени. Попробуйте снова.",
   "exportFormat": "Формат изображения",
   "exportFormat_jpeg": "JPEG",
   "exportFormat_png": "PNG",

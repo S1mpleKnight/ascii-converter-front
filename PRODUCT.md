@@ -24,6 +24,8 @@ Turn a raster image into a monochrome ASCII picture. The page is the first clien
 - The ramp stays visible for brightness. Braille hides it.
 - Submit image conversion as a job, wait until the API finishes, then show the ASCII result.
 - Copy the ASCII text, download a `.txt` file, or download an image of the sheet.
+- TXT download stays in the browser from the ASCII already on the page.
+- Image download uses the finished convert job. The original file is not uploaded again. The page submits an export job, waits until the API finishes, then downloads the image file.
 - Default image format matches the uploaded file when that format can be written. The user can pick JPEG, PNG, GIF, BMP, TIFF, or static WebP.
 - Interface languages: English and Russian. Default language is English.
 - API error titles and details come from the backend. The page translates only its own labels.

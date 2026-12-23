@@ -29,7 +29,7 @@ test('convert submits a job, polls until success, and returns ascii', async () =
   const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
   const result = await convertImage(file, 20, null, 'dark', 'short', 'en')
 
-  expect(result).toEqual({ ascii: '@@', width: 20, height: 11 })
+  expect(result).toEqual({ ascii: '@@', width: 20, height: 11, jobId: 'job-1' })
   expect(fetchMock).toHaveBeenCalledTimes(3)
   expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/convert/jobs')
   expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/convert/jobs/job-1')

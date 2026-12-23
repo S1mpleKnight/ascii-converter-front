@@ -1,50 +1,111 @@
-import {
-  ConvertError,
-  type Algorithm,
-  type Background,
-  type ProblemDetails,
-  type Ramp,
-} from './convert'
+import { ConvertError, type ProblemDetails } from './convert'
 import type { ExportFormat } from '../exportFormat'
 
+export type ExportJobAccepted = {
+  exportJobId: string
+  status: string
+}
+
+export type ExportJobView = {
+  exportJobId: string
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
+  problem?: ProblemDetails
+}
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+const pollIntervalMs = 200
+const pollTimeoutMs = 60_000
 
 export async function exportImage(
-  file: File,
-  width: number,
-  height: number | null,
-  background: Background,
-  ramp: Ramp,
+  convertJobId: string,
   format: ExportFormat,
   language: string,
-  algorithm: Algorithm,
+  signal?: AbortSignal,
+  timeoutMessage = 'The export took too long. Try again.',
 ): Promise<Blob> {
-  const body = new FormData()
-  body.append('file', file)
-  body.append('width', String(width))
-  if (height !== null) {
-    body.append('height', String(height))
-  }
-  body.append('background', background)
-  body.append('ramp', ramp)
-  body.append('format', format)
-  body.append('algorithm', algorithm)
+  const accepted = await submitExportJob(convertJobId, format, language, signal)
+  await waitForExportJob(accepted.exportJobId, language, signal, timeoutMessage)
+  return downloadExportFile(accepted.exportJobId, language, signal)
+}
 
-  const response = await fetch(`${apiBaseUrl}/api/export`, {
+export async function submitExportJob(
+  convertJobId: string,
+  format: ExportFormat,
+  language: string,
+  signal?: AbortSignal,
+): Promise<ExportJobAccepted> {
+  const response = await fetch(`${apiBaseUrl}/api/export/jobs`, {
     method: 'POST',
     headers: {
       'Accept-Language': language,
+      'Content-Type': 'application/json',
     },
-    body,
+    body: JSON.stringify({ convertJobId, format }),
+    signal,
   })
 
   if (!response.ok) {
-    const problem = await readProblem(response)
-    const message = problem?.detail ?? problem?.title ?? response.statusText
-    throw new ConvertError(message, problem)
+    throw await exportError(response)
+  }
+
+  return (await response.json()) as ExportJobAccepted
+}
+
+export async function waitForExportJob(
+  exportJobId: string,
+  language: string,
+  signal?: AbortSignal,
+  timeoutMessage = 'The export took too long. Try again.',
+): Promise<void> {
+  const deadline = Date.now() + pollTimeoutMs
+  while (Date.now() < deadline) {
+    throwIfAborted(signal)
+    const response = await fetch(`${apiBaseUrl}/api/export/jobs/${exportJobId}`, {
+      headers: {
+        'Accept-Language': language,
+      },
+      signal,
+    })
+    if (!response.ok) {
+      throw await exportError(response)
+    }
+    const job = (await response.json()) as ExportJobView
+    if (job.status === 'SUCCEEDED') {
+      return
+    }
+    if (job.status === 'FAILED') {
+      const problem = job.problem ?? null
+      const message = problem?.detail ?? problem?.title ?? 'Export failed'
+      throw new ConvertError(message, problem)
+    }
+    await sleep(pollIntervalMs, signal)
+  }
+  throw new ConvertError(timeoutMessage, null)
+}
+
+export async function downloadExportFile(
+  exportJobId: string,
+  language: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl}/api/export/jobs/${exportJobId}/file`, {
+    headers: {
+      'Accept-Language': language,
+    },
+    signal,
+  })
+
+  if (!response.ok) {
+    throw await exportError(response)
   }
 
   return await response.blob()
+}
+
+async function exportError(response: Response): Promise<ConvertError> {
+  const problem = await readProblem(response)
+  const message = problem?.detail ?? problem?.title ?? response.statusText
+  return new ConvertError(message, problem)
 }
 
 async function readProblem(response: Response): Promise<ProblemDetails | null> {
@@ -58,4 +119,24 @@ async function readProblem(response: Response): Promise<ProblemDetails | null> {
   } catch {
     return null
   }
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('The export was cancelled.', 'AbortError')
+  }
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    function onAbort() {
+      clearTimeout(timer)
+      reject(new DOMException('The export was cancelled.', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }

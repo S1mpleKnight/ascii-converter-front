@@ -37,7 +37,7 @@ HEIC и AVIF страница принимает. SVG страница прин�
 
 - `POST /api/convert` остаётся синхронным для старых клиентов
 - Страница вызывает `POST /api/convert/jobs`, получает `jobId` и опрашивает `GET /api/convert/jobs/{jobId}`
-- `POST /api/export` пишет изображение листа; необязательное поле `format`
+- После успешной конвертации страница шлёт `POST /api/export/jobs` с `convertJobId` и `format`, опрашивает `GET /api/export/jobs/{exportJobId}` и скачивает файл через `GET /api/export/jobs/{exportJobId}/file`. Исходный файл повторно не загружается. TXT по-прежнему собирается в браузере.
 - `multipart/form-data`, поля `file`, `width`, `height`, `background`, `ramp`, `algorithm`
 - Страница всегда шлёт `algorithm`. Без `algorithm` API использует яркость.
 - Если `width` не передан, API берёт 100. Если `background` не передан, API берёт `dark`. Если `height` не передан, API считает пропорциональную высоту
@@ -52,7 +52,7 @@ HEIC и AVIF страница принимает. SVG страница прин�
 
 1. Backend: `http://localhost:8080`
 2. Frontend: Vite, по умолчанию `http://localhost:5173`
-3. Браузер вызывает тот же origin: `/api/convert/jobs`, `/api/export`
+3. Браузер вызывает тот же origin: `/api/convert/jobs`, `/api/export/jobs`
 4. Vite proxy пересылает `/api` на `http://localhost:8080`
 5. CORS на backend по-прежнему разрешает `http://localhost:5173`
 6. Базовый URL API можно задать `VITE_API_BASE_URL`. Если переменная пустая, запрос идёт на текущий origin через proxy
