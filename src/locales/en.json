@@ -45,5 +45,7 @@
   "exportFormat_webp": "WebP",
   "needFile": "Choose an image before converting.",
   "networkError": "The converter did not respond. Check that the API is running, then try again.",
+  "tooManyRequests": "Too many requests. Wait a moment and try again.",
+  "conflict": "The converter could not complete that request. Try again shortly.",
   "copyError": "The browser blocked copying. Allow clipboard access, then try again."
 }

@@ -39,6 +39,70 @@ test('convert submits a job, polls until success, and returns ascii', async () =
   expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/convert/jobs/job-1')
 })
 
+test('queue-full 409 surfaces problem detail', async () => {
+  const fetchMock = vi.fn()
+  fetchMock.mockResolvedValueOnce(
+    jsonResponse(409, {
+      title: 'Queue full',
+      detail: 'The converter cannot accept another job right now. Try again shortly.',
+      status: 409,
+      code: 'queue-full',
+    }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
+  await expect(convertImage(file, 20, null, 'dark', 'short', 'en')).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'The converter cannot accept another job right now. Try again shortly.' &&
+      caught.problem?.code === 'queue-full'
+    )
+  })
+})
+
+test('nginx 429 problem details surfaces retry message', async () => {
+  const fetchMock = vi.fn()
+  fetchMock.mockResolvedValueOnce(
+    jsonResponse(429, {
+      title: 'Too many requests',
+      detail: 'Too many requests from this address. Wait a moment and try again.',
+      status: 429,
+      code: 'rate-limited',
+    }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
+  await expect(convertImage(file, 20, null, 'dark', 'short', 'en')).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'Too many requests from this address. Wait a moment and try again.' &&
+      caught.problem?.code === 'rate-limited'
+    )
+  })
+})
+
+test('html 429 falls back to a retry message', async () => {
+  const fetchMock = vi.fn()
+  fetchMock.mockResolvedValueOnce(
+    new Response('<html>Too Many Requests</html>', {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'content-type': 'text/html' },
+    }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  const file = new File(['x'], 'white.jpg', { type: 'image/jpeg' })
+  await expect(convertImage(file, 20, null, 'dark', 'short', 'en')).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'Too many requests. Wait a moment and try again.'
+    )
+  })
+})
+
 test('failed job surfaces problem detail', async () => {
   vi.useFakeTimers()
   const fetchMock = vi.fn()

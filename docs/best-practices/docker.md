@@ -26,7 +26,7 @@ Docker documentation recommends:
 - nginx resolves `api` at request time through Docker DNS `127.0.0.11`, so the web container can start before the API hostname is cached;
 - `client_max_body_size` is `52m` to match the API multipart limit;
 - Cloudflare Tunnel makes `cloudflared` the TCP peer, so nginx restores the visitor address from `CF-Connecting-IP` with `ngx_http_realip_module`; `set_real_ip_from` trusts only loopback and private/Docker nets, so a public client cannot spoof that header;
-- `limit_req` allows POST `/api/` at 2 r/s per restored visitor IP with burst 8, and other `/api/` methods at 20 r/s with burst 40; `limit_conn` caps 20 connections per visitor IP; excess requests return 409;
+- `limit_req` allows POST `/api/` at 2 r/s per restored visitor IP with burst 8, and other `/api/` methods at 20 r/s with burst 40; `limit_conn` caps 20 connections per visitor IP; excess requests return 429 Problem Details;
 - `proxy_read_timeout` and `proxy_send_timeout` are `300s` because image jobs and export can run longer than the nginx default of 60s;
 - `VITE_API_BASE_URL` stays empty in the image, so requests go to the current origin.
 

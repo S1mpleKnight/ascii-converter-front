@@ -1,4 +1,4 @@
-import { ConvertError, type ProblemDetails } from './convert'
+import { ConvertError, convertError, type ProblemDetails } from './convert'
 import type { ExportFormat } from '../exportFormat'
 
 export type ExportJobAccepted = {
@@ -47,7 +47,7 @@ export async function submitExportJob(
   })
 
   if (!response.ok) {
-    throw await exportError(response)
+    throw await convertError(response, language)
   }
 
   return (await response.json()) as ExportJobAccepted
@@ -70,7 +70,7 @@ export async function waitForExportJob(
       signal,
     })
     if (!response.ok) {
-      throw await exportError(response)
+      throw await convertError(response, language)
     }
     const job = (await response.json()) as ExportJobView
     if (job.status === 'SUCCEEDED') {
@@ -104,29 +104,10 @@ export async function downloadExportFile(
   })
 
   if (!response.ok) {
-    throw await exportError(response)
+    throw await convertError(response, language)
   }
 
   return await response.blob()
-}
-
-async function exportError(response: Response): Promise<ConvertError> {
-  const problem = await readProblem(response)
-  const message = problem?.detail ?? problem?.title ?? response.statusText
-  return new ConvertError(message, problem)
-}
-
-async function readProblem(response: Response): Promise<ProblemDetails | null> {
-  const contentType = response.headers.get('content-type') ?? ''
-  if (!contentType.includes('json')) {
-    return null
-  }
-
-  try {
-    return (await response.json()) as ProblemDetails
-  } catch {
-    return null
-  }
 }
 
 function throwIfAborted(signal?: AbortSignal): void {

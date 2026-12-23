@@ -102,6 +102,51 @@ test('export keeps polling after 60s while the job is still queued or running', 
   expect(await blob.text()).toBe('png-bytes')
 })
 
+test('export-not-ready 409 surfaces problem detail', async () => {
+  const fetchMock = vi.fn()
+  fetchMock
+    .mockResolvedValueOnce(jsonResponse(202, { exportJobId: 'export-3', status: 'QUEUED' }))
+    .mockResolvedValueOnce(jsonResponse(200, { exportJobId: 'export-3', status: 'SUCCEEDED' }))
+    .mockResolvedValueOnce(
+      jsonResponse(409, {
+        title: 'Export not ready',
+        detail: 'The export job has not finished yet.',
+        status: 409,
+        code: 'export-not-ready',
+      }),
+    )
+  vi.stubGlobal('fetch', fetchMock)
+
+  await expect(exportImage('job-3', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'The export job has not finished yet.' &&
+      caught.problem?.code === 'export-not-ready'
+    )
+  })
+})
+
+test('nginx 429 on export surfaces retry message', async () => {
+  const fetchMock = vi.fn()
+  fetchMock.mockResolvedValueOnce(
+    jsonResponse(429, {
+      title: 'Too many requests',
+      detail: 'Too many requests from this address. Wait a moment and try again.',
+      status: 429,
+      code: 'rate-limited',
+    }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  await expect(exportImage('job-4', 'png', 'en')).rejects.toSatisfy((caught: unknown) => {
+    return (
+      caught instanceof ConvertError &&
+      caught.message === 'Too many requests from this address. Wait a moment and try again.' &&
+      caught.problem?.code === 'rate-limited'
+    )
+  })
+})
+
 test('export submit failure surfaces Problem Details', async () => {
   const fetchMock = vi.fn()
   fetchMock.mockResolvedValueOnce(
