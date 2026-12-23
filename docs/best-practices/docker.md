@@ -25,7 +25,7 @@ Docker documentation recommends:
 - nginx forwards `X-Forwarded-Proto` from the incoming header when Cloudflare or another proxy already set it, and otherwise uses `$scheme`;
 - nginx resolves `api` at request time through Docker DNS `127.0.0.11`, so the web container can start before the API hostname is cached;
 - `client_max_body_size` is `52m` to match the API multipart limit;
-- `limit_req` allows POST `/api/` at 2 r/s per IP with burst 8, and other `/api/` methods at 20 r/s with burst 40; `limit_conn` caps 20 connections per IP; excess requests return 409;
+- `limit_req` allows POST `/api/` at 2 r/s per IP with burst 8, and other `/api/` methods at 20 r/s with burst 40; `limit_conn` caps 20 connections per IP; excess requests return 429 Problem Details;
 - `proxy_read_timeout` and `proxy_send_timeout` are `300s` because image jobs and export can run longer than the nginx default of 60s;
 - `VITE_API_BASE_URL` stays empty in the image, so requests go to the current origin.
 

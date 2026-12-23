@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+
 export type Background = 'dark' | 'light'
 
 export type Ramp = 'short' | 'long'
@@ -17,6 +19,7 @@ export type ProblemDetails = {
   status?: number
   detail?: string
   instance?: string
+  code?: string
 }
 
 export type ConvertJobAccepted = {
@@ -93,7 +96,7 @@ export async function submitConvertJob(
   })
 
   if (!response.ok) {
-    throw await convertError(response)
+    throw await convertError(response, language)
   }
 
   return (await response.json()) as ConvertJobAccepted
@@ -115,7 +118,7 @@ export async function waitForConvertJob(
       signal,
     })
     if (!response.ok) {
-      throw await convertError(response)
+      throw await convertError(response, language)
     }
     const job = (await response.json()) as ConvertJobView
     if (job.status === 'SUCCEEDED') {
@@ -154,9 +157,10 @@ function convertForm(
   return body
 }
 
-async function convertError(response: Response): Promise<ConvertError> {
+export async function convertError(response: Response, language: string): Promise<ConvertError> {
   const problem = await readProblem(response)
-  const message = problem?.detail ?? problem?.title ?? response.statusText
+  const message =
+    problem?.detail ?? problem?.title ?? fallbackHttpMessage(response.status, response.statusText, language)
   return new ConvertError(message, problem)
 }
 
@@ -171,6 +175,16 @@ async function readProblem(response: Response): Promise<ProblemDetails | null> {
   } catch {
     return null
   }
+}
+
+function fallbackHttpMessage(status: number, statusText: string, language: string): string {
+  if (status === 429) {
+    return i18n.t('tooManyRequests', { lng: language })
+  }
+  if (status === 409) {
+    return i18n.t('conflict', { lng: language })
+  }
+  return statusText
 }
 
 function throwIfAborted(signal?: AbortSignal): void {

@@ -36,7 +36,7 @@ For a home server, do not run `npm run dev`. Build and serve this page from the 
 docker compose -f compose.yaml -f compose.home.yaml up --build -d
 ```
 
-The production image builds the Vite page and serves it with nginx. nginx proxies `/api` to the API container, so the browser uses one origin. nginx limits POST `/api/` to 2 requests per second per IP with burst 8, GET `/api/` to 20 requests per second with burst 40, and 20 concurrent connections per IP. Excess requests return HTTP 409. The default published port is `80`. Details, Windows commands, and `.env` overrides are in the API README.
+The production image builds the Vite page and serves it with nginx. nginx proxies `/api` to the API container, so the browser uses one origin. nginx limits POST `/api/` to 2 requests per second per IP with burst 8, GET `/api/` to 20 requests per second with burst 40, and 20 concurrent connections per IP. Excess requests return HTTP 429 Problem Details with code `rate-limited`. Application overload and unfinished jobs stay HTTP 409 with their own Problem Details codes. The default published port is `80`. Details, Windows commands, and `.env` overrides are in the API README.
 
 Local development still uses `npm run dev` on `http://localhost:5173`.
 
